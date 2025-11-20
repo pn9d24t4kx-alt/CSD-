@@ -1,0 +1,51 @@
+python
+  """
+  Cascade Scale Dynamics Stub: Handover Rule Simulation (Equation 3)
+  Simulates average acceleration ⟨a⟩ switching from quantum noise to classical regime.
+  Run: python handover_sim.py
+  Requires: numpy, matplotlib
+  """
+
+  import numpy as np
+  import matplotlib.pyplot as plt
+
+  # Constants (tune these for your perturbations!)
+  F = 1.0  # Force (arbitrary units)
+  m = 1.0  # Mass
+  hbar = 1.0  # Reduced Planck's constant (scaled for sim)
+  tau_q = 1e-3  # Quantum timescale
+  tau_env = np.linspace(1e-4, 1.0, 1000)  # Environment times (log scale)
+
+  # Wiener process for quantum noise (simple Brownian motion approx)
+  def wiener_process(dt, n_steps):
+      return np.sqrt(dt) * np.random.randn(n_steps)
+
+  # Handover Rule: <a> = (F/m) * Θ(τ_env - τ_q) + sqrt(ℏ/m) * dW
+  def handover_acceleration(tau_env, dt=1e-5):
+      theta = np.heaviside(tau_env - tau_q, 0.5)  # Heaviside step (0.5 at edge for smooth)
+      classical = (F / m) * theta
+      # Approximate dW as noise scaled by sqrt(ℏ/m); integrate over tiny steps
+      n_steps = int(tau_env / dt) + 1
+      dw = wiener_process(dt, n_steps)[-1] if n_steps > 1 else 0  # Last increment
+      quantum_noise = np.sqrt(hbar / m) * dw / np.sqrt(tau_env + 1e-10)  # Normalize
+      return classical + quantum_noise
+
+  # Simulate and plot
+  accelerations = np.array([handover_acceleration(t) for t in tau_env])
+
+  plt.figure(figsize=(10, 6))
+  plt.plot(tau_env, accelerations, label=r'$le a le$', color='blue', linewidth=2)
+  plt.axvline(tau_q, color='red', linestyle='--', label=r'$\tau_q$ (Regime Flip)')
+  plt.axhline(F/m, color='green', linestyle='-', label=r'Classical $F/m$')
+  plt.xlabel(r'Environment Time $\tau_{env}$')
+  plt.ylabel(r'Average Acceleration $le a le$')
+  plt.title('CSD Handover Rule: Quantum Jitter to Classical Thrust')
+  plt.legend()
+  plt.grid(True, alpha=0.3)
+  plt.yscale('log')  # Log for scale drama
+  plt.savefig('handover_simulation.png')  # Export for README visuals
+  plt.show()
+
+  print("Sim complete! Check handover_simulation.png. Tweak constants and fork away.")
+  print(f"Error check: At τ_env >> τ_q, ⟨a⟩ ≈ {np.mean(accelerations[tau_env > 10*tau_q]):.3f} (should ≈ {F/m})")
+  
